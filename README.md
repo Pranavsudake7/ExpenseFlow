@@ -159,6 +159,8 @@ All endpoints (except public authentication routes and health checks) require an
 |---|---|---|---|
 | `POST` | `/api/auth/register` | Register new user account | Public (Rate Limited) |
 | `POST` | `/api/auth/login` | Login user and issue JWT cookie | Public (Rate Limited) |
+| `POST` | `/api/auth/request-otp` | Send 6-digit login OTP via email | Public (Rate Limited) |
+| `POST` | `/api/auth/verify-otp` | Verify 6-digit OTP and issue JWT cookie | Public (Rate Limited) |
 | `POST` | `/api/auth/logout` | Clear authentication cookie | Public |
 | `GET` | `/api/auth/me` | Fetch currently authenticated user | Yes |
 | `GET` | `/api/health` | Health check probe | Public |
@@ -193,6 +195,7 @@ All endpoints (except public authentication routes and health checks) require an
 | `GET` | `/api/categories` | List default + user custom categories | Yes |
 | `POST` | `/api/categories` | Create custom category | Yes |
 | `DELETE` | `/api/categories/:id` | Delete custom category | Yes |
+| `POST` | `/api/ai/chat` | Query FlowAI financial & general copilot | Yes |
 
 ---
 
@@ -304,6 +307,8 @@ The frontend tests verify:
    - `JWT_EXPIRES_IN`: `1d`
    - `CLIENT_URL`: Your deployed frontend URL (e.g., `https://expenseflow.vercel.app`)
    - `COOKIE_SECURE`: `true`
+   - `GEMINI_API_KEY`: *(Optional)* Google Gemini API key for FlowAI generative Q&A
+   - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`: *(Optional)* Brevo transactional email credentials for 6-digit OTP delivery
 
 ---
 
