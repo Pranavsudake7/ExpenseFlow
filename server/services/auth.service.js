@@ -1,6 +1,8 @@
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const PendingRegistration = require('../models/PendingRegistration');
 const Account = require('../models/Account');
 const emailService = require('./email.service');
 const { AppError } = require('../middleware/errorHandler');
@@ -73,6 +75,83 @@ const login = async (email, password) => {
   const userObj = user.toObject();
   delete userObj.password;
 
+  return userObj;
+};
+
+const requestRegisterOtp = async (userData) => {
+  const { name, email, password } = userData;
+  const normalizedEmail = String(email).toLowerCase().trim();
+
+  const existingUser = await User.findOne({ email: normalizedEmail });
+  if (existingUser) {
+    throw new AppError('Email already registered', 409);
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  const passwordHash = await bcrypt.hash(password, salt);
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+  const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+  await PendingRegistration.findOneAndUpdate(
+    { email: normalizedEmail },
+    {
+      name: String(name).trim(),
+      email: normalizedEmail,
+      passwordHash,
+      otpCode: hashedOtp,
+      otpExpiresAt,
+    },
+    { upsert: true, new: true }
+  );
+
+  await emailService.sendOtpEmail({
+    to: normalizedEmail,
+    name: String(name).trim(),
+    otp,
+  });
+
+  return {
+    email: normalizedEmail,
+    expiresInSeconds: 600,
+  };
+};
+
+const verifyRegisterOtp = async (email, otp) => {
+  if (!email || !otp) {
+    throw new AppError('Email and 6-digit OTP are required', 400);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
+  const pending = await PendingRegistration.findOne({ email: normalizedEmail });
+
+  if (!pending || pending.otpExpiresAt < new Date()) {
+    throw new AppError('OTP has expired or registration session not found. Please register again.', 400);
+  }
+
+  const hashedIncoming = crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
+  if (hashedIncoming !== pending.otpCode) {
+    throw new AppError('Invalid 6-digit OTP code', 401);
+  }
+
+  const existingUser = await User.findOne({ email: normalizedEmail });
+  if (existingUser) {
+    await PendingRegistration.deleteOne({ _id: pending._id });
+    throw new AppError('Email already registered', 409);
+  }
+
+  const user = await User.create({
+    name: pending.name,
+    email: pending.email,
+    password: pending.passwordHash,
+  });
+
+  await provisionDefaultAccounts(user._id);
+  await PendingRegistration.deleteOne({ _id: pending._id });
+
+  const userObj = user.toObject();
+  delete userObj.password;
   return userObj;
 };
 
@@ -164,6 +243,8 @@ const setTokenCookie = (res, token) => {
 
 module.exports = {
   register,
+  requestRegisterOtp,
+  verifyRegisterOtp,
   login,
   requestOtp,
   verifyOtp,

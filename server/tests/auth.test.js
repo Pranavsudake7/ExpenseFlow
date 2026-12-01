@@ -104,4 +104,30 @@ describe('Authentication API', () => {
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
   });
+
+  it('should NOT create account or register email when registration OTP is wrong', async () => {
+    const emailService = require('../services/email.service');
+    const User = require('../models/User');
+    const spy = jest.spyOn(emailService, 'sendOtpEmail').mockResolvedValue({ messageId: 'test-otp' });
+
+    const reqRes = await request(app)
+      .post('/api/auth/register/otp/request')
+      .send(validUser);
+    expect(reqRes.status).toBe(200);
+
+    const wrongRes = await request(app)
+      .post('/api/auth/register/otp/verify')
+      .send({ email: validUser.email, otp: '000000' });
+    expect(wrongRes.status).toBe(401);
+
+    const userInDb = await User.findOne({ email: validUser.email.toLowerCase() });
+    expect(userInDb).toBeNull();
+
+    const retryReq = await request(app)
+      .post('/api/auth/register/otp/request')
+      .send(validUser);
+    expect(retryReq.status).toBe(200);
+
+    spy.mockRestore();
+  });
 });

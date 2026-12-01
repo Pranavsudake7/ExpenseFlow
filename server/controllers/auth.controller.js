@@ -32,6 +32,17 @@ const register = catchAsync(async (req, res) => {
   generateTokenAndSetCookie(user, 201, res);
 });
 
+const requestRegisterOtp = catchAsync(async (req, res) => {
+  const result = await authService.requestRegisterOtp(req.body);
+  res.status(200).json(successResponse(result, '6-digit verification OTP sent to your email'));
+});
+
+const verifyRegisterOtp = catchAsync(async (req, res) => {
+  const { email, otp } = req.body;
+  const user = await authService.verifyRegisterOtp(email, otp);
+  generateTokenAndSetCookie(user, 201, res);
+});
+
 const login = catchAsync(async (req, res) => {
   const { email, password } = req.body;
   const user = await authService.login(email, password);
@@ -69,6 +80,8 @@ const getMe = catchAsync(async (req, res) => {
 
 module.exports = {
   register,
+  requestRegisterOtp,
+  verifyRegisterOtp,
   login,
   requestOtp,
   verifyOtp,

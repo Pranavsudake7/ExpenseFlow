@@ -7,6 +7,8 @@ const { registerSchema, loginSchema } = require('../validators/auth.validator');
 const { protect } = require('../middleware/auth');
 
 router.post('/register', authLimiter, validate(registerSchema), authController.register);
+router.post('/register/otp/request', authLimiter, validate(registerSchema), authController.requestRegisterOtp);
+router.post('/register/otp/verify', authLimiter, authController.verifyRegisterOtp);
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
 router.post('/otp/request', authLimiter, authController.requestOtp);
 router.post('/otp/verify', authLimiter, authController.verifyOtp);

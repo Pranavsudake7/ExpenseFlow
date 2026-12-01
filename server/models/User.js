@@ -42,9 +42,12 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Pre-save hook: hash password only if modified
+// Pre-save hook: hash password only if modified and not already bcrypt-hashed
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
+  if (this.password && (this.password.startsWith('$2a$') || this.password.startsWith('$2b$'))) {
+    return next();
+  }
 
   try {
     const salt = await bcrypt.genSalt(10);

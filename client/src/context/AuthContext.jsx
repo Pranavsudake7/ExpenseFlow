@@ -106,6 +106,23 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const registerWithOtp = async (email, otp) => {
+    try {
+      const res = await authService.verifyRegisterOtp(email, otp);
+      const userData = res.data.data;
+      if (userData?.token) {
+        localStorage.setItem('expenseflow_token', userData.token);
+      }
+      setUser(userData);
+      toast.success('Email verified! Account created successfully');
+      return { success: true };
+    } catch (err) {
+      const msg = err.response?.data?.message || 'OTP verification failed';
+      toast.error(msg);
+      throw err;
+    }
+  };
+
   const logout = async () => {
     try {
       await authService.logout();
@@ -119,7 +136,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, requestOtp, loginWithOtp, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, requestOtp, loginWithOtp, register, registerWithOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );

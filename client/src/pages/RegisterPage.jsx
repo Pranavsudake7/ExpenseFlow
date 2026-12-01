@@ -86,7 +86,7 @@ const PasswordStrength = ({ password }) => {
 };
 
 const RegisterPage = () => {
-  const { requestOtp, loginWithOtp } = useAuth();
+  const { registerWithOtp } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -95,6 +95,7 @@ const RegisterPage = () => {
   // OTP Verification Step State
   const [otpStep, setOtpStep] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [pendingFormData, setPendingFormData] = useState(null);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpLoading, setOtpLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
@@ -123,33 +124,31 @@ const RegisterPage = () => {
   const onSubmit = async (data) => {
     try {
       setApiError('');
-      // 1. Create the user account & default liquid reserves
-      await authService.register(data);
-      // 2. Ensure session is not activated until OTP is verified
-      await authService.logout().catch(() => null);
-      // 3. Send real-time 6-digit OTP to their email
-      await requestOtp(data.email);
+      // Send 6-digit OTP first — account is NOT created until OTP is verified
+      await authService.requestRegisterOtp(data);
 
+      setPendingFormData(data);
       setRegisteredEmail(data.email);
       setOtpStep(true);
       setResendTimer(30);
       setOtpDigits(['', '', '', '', '', '']);
-      toast.success('Account created! Enter the 6-digit OTP sent to your email.', { icon: '📩' });
+      toast.success('Enter the 6-digit OTP sent to your email to create your account.', { icon: '📩' });
       setTimeout(() => {
         otpInputsRef.current[0]?.focus();
       }, 150);
     } catch (err) {
-      const message = err.response?.data?.message || err.message || 'Registration failed';
+      const message = err.response?.data?.message || err.message || 'Could not send verification OTP';
       setApiError(message);
       toast.error(message);
     }
   };
 
   const handleResendOtp = async () => {
+    if (!pendingFormData) return;
     try {
       setApiError('');
       setOtpLoading(true);
-      await requestOtp(registeredEmail);
+      await authService.requestRegisterOtp(pendingFormData);
       setResendTimer(30);
       setOtpDigits(['', '', '', '', '', '']);
       toast.success('New 6-digit OTP sent to your email!', { icon: '📩' });
@@ -174,8 +173,7 @@ const RegisterPage = () => {
     try {
       setApiError('');
       setOtpLoading(true);
-      await loginWithOtp(registeredEmail, code);
-      toast.success('Email verified! Welcome to ExpenseFlow.');
+      await registerWithOtp(registeredEmail, code);
       navigate('/');
     } catch (err) {
       const msg = err.response?.data?.message || 'Invalid or expired OTP';
